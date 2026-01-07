@@ -7,6 +7,7 @@ import (
 	"go-stock/backend/db"
 	"go-stock/backend/logger"
 	"go-stock/backend/models"
+	"math"
 	"os"
 	"regexp"
 	"sort"
@@ -75,7 +76,7 @@ var zhDict string
 func InitAnalyzeSentiment() {
 	defer func() {
 		if r := recover(); r != nil {
-			logger.SugaredLogger.Error(fmt.Sprintf("panic: %v", r))
+			logger.SugaredLogger.Errorf("InitAnalyzeSentiment panic: %v", r)
 		}
 	}()
 	// 加载简体中文词典
@@ -203,9 +204,9 @@ func InitAnalyzeSentiment() {
 func getWordWeight(word string) float64 {
 	// 从分词器获取词汇权重
 
-	freq, pos, ok := seg.Dictionary().Find([]byte(word))
+	freq, _, ok := seg.Dictionary().Find([]byte(word))
 	if ok {
-		logger.SugaredLogger.Infof("获取%s的权重:%f,pos:%s,ok:%v", word, freq, pos, ok)
+		// logger.SugaredLogger.Infof("获取%s的权重:%f,pos:%s,ok:%v", word, freq, pos, ok)
 		return freq
 	}
 	return 0
@@ -312,11 +313,15 @@ func countWordFrequencyWithWeight(text string) map[string]models.WordFreqWithWei
 
 // AnalyzeSentimentWithFreqWeight 带权重词频统计的情感分析
 func AnalyzeSentimentWithFreqWeight(text string) (models.SentimentResult, map[string]models.WordFreqWithWeight) {
+	logger.SugaredLogger.Infof("AnalyzeSentimentWithFreqWeight called with text length: %d", len(text))
+	
 	// 原有情感分析逻辑
 	result := AnalyzeSentiment(text)
+	logger.SugaredLogger.Infof("AnalyzeSentiment result: Score=%.2f, Category=%d", result.Score, result.Category)
 
 	// 带权重的词频统计
 	frequencies := countWordFrequencyWithWeight(text)
+	logger.SugaredLogger.Infof("countWordFrequencyWithWeight returned %d words", len(frequencies))
 
 	return result, frequencies
 }
@@ -561,18 +566,68 @@ func SaveStockSentimentAnalysis(result models.SentimentResult) {
 func NewsAnalyze(text string, save bool) (models.SentimentResult, []models.WordFreqWithWeight) {
 	if text == "" {
 		telegraphs := NewMarketNewsApi().GetNews24HoursList("", 1000*10)
+		if telegraphs == nil || len(*telegraphs) == 0 {
+			logger.SugaredLogger.Warn("NewsAnalyze: No news data available in last 24 hours")
+			// 返回默认的中性结果
+			defaultResult := models.SentimentResult{
+				Score:         0.0,
+				Category:      Neutral,
+				PositiveCount: 0,
+				NegativeCount: 0,
+				Description:   "中性",
+			}
+			return defaultResult, []models.WordFreqWithWeight{}
+		}
+		
 		messageText := strings.Builder{}
 		for _, telegraph := range *telegraphs {
-			messageText.WriteString(telegraph.Content + "\n")
+			if telegraph.Content != "" {
+				messageText.WriteString(telegraph.Content + "\n")
+			}
 		}
 		text = messageText.String()
+		
+		if text == "" {
+			logger.SugaredLogger.Warn("NewsAnalyze: All news content is empty")
+			defaultResult := models.SentimentResult{
+				Score:         0.0,
+				Category:      Neutral,
+				PositiveCount: 0,
+				NegativeCount: 0,
+				Description:   "中性",
+			}
+			return defaultResult, []models.WordFreqWithWeight{}
+		}
+		
+		logger.SugaredLogger.Infof("NewsAnalyze: Analyzing %d news items, total text length: %d", len(*telegraphs), len(text))
 	}
+	
 	result, frequencies := AnalyzeSentimentWithFreqWeight(text)
+	
+	// 归一化Score到-100到100的范围
+	// 使用tanh函数进行归一化，将任意范围的值映射到(-1, 1)，然后乘以100
+	normalizedScore := math.Tanh(result.Score / 100.0) * 100.0
+	logger.SugaredLogger.Infof("NewsAnalyze: Original score=%.2f, normalized score=%.2f", result.Score, normalizedScore)
+	result.Score = normalizedScore
+	
+	// 确保Score不是NaN或Inf
+	if math.IsNaN(result.Score) || math.IsInf(result.Score, 0) {
+		logger.SugaredLogger.Warnf("NewsAnalyze: Invalid score detected (NaN or Inf), resetting to 0")
+		result.Score = 0.0
+		result.Category = Neutral
+		result.Description = "中性"
+	}
+	
 	// 过滤标点符号和分隔符
 	cleanFrequencies := FilterAndSortWords(frequencies)
+	
 	if save {
 		go SaveAnalyzeSentimentWithFreqWeight(cleanFrequencies)
 		go SaveStockSentimentAnalysis(result)
 	}
+	
+	logger.SugaredLogger.Infof("NewsAnalyze: Result score=%.2f, positive=%d, negative=%d, words=%d", 
+		result.Score, result.PositiveCount, result.NegativeCount, len(cleanFrequencies))
+	
 	return result, cleanFrequencies
 }

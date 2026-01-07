@@ -40,22 +40,34 @@ func NewMarketNewsApi() *MarketNewsApi {
 }
 
 func (m MarketNewsApi) TelegraphList(crawlTimeOut int64) *[]models.Telegraph {
+	// logger.SugaredLogger.Info("Start TelegraphList...")
 	//https://www.cls.cn/nodeapi/telegraphList
 	url := "https://www.cls.cn/nodeapi/telegraphList"
 	res := map[string]any{}
-	_, _ = resty.New().SetTimeout(time.Duration(crawlTimeOut)*time.Second).R().
+	resp, err := resty.New().SetTimeout(time.Duration(crawlTimeOut)*time.Second).R().
 		SetHeader("Referer", "https://www.cls.cn/").
 		SetHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36 Edg/117.0.2045.60").
 		SetResult(&res).
 		Get(url)
+	if err != nil {
+		logger.SugaredLogger.Errorf("TelegraphList fetch error: %v", err)
+		return &[]models.Telegraph{}
+	}
+	if resp.IsError() {
+		logger.SugaredLogger.Errorf("TelegraphList fetch failed with status: %s", resp.Status())
+		return &[]models.Telegraph{}
+	}
+
 	var telegraphs []models.Telegraph
 
 	if v, _ := convertor.ToInt(res["error"]); v == 0 {
 		if res["data"] == nil {
+			logger.SugaredLogger.Warn("TelegraphList response data is nil")
 			return m.GetNewTelegraph(30)
 		}
 		data := res["data"].(map[string]any)
 		rollData := data["roll_data"].([]any)
+		// logger.SugaredLogger.Infof("Fetched %d items from TelegraphList", len(rollData))
 		for _, v := range rollData {
 			news := v.(map[string]any)
 			ctime, _ := convertor.ToInt(news["ctime"])
@@ -77,11 +89,16 @@ func (m MarketNewsApi) TelegraphList(crawlTimeOut int64) *[]models.Telegraph {
 				db.Dao.Model(telegraph).Where("title=?", telegraph.Title).Count(&cnt)
 			}
 			if cnt > 0 {
+				// logger.SugaredLogger.Debugf("Duplicate news: %s", telegraph.Title)
 				continue
 			}
 			telegraphs = append(telegraphs, telegraph)
-			db.Dao.Model(&models.Telegraph{}).Create(&telegraph)
-			logger.SugaredLogger.Debugf("telegraph: %+v", &telegraph)
+			if err := db.Dao.Model(&models.Telegraph{}).Create(&telegraph).Error; err != nil {
+				logger.SugaredLogger.Errorf("Create telegraph error: %v", err)
+			} else {
+				// logger.SugaredLogger.Infof("Inserted new telegraph: %s", telegraph.Title)
+			}
+			// logger.SugaredLogger.Debugf("telegraph: %+v", &telegraph)
 			if news["subjects"] == nil {
 				continue
 			}
@@ -187,7 +204,7 @@ func (m MarketNewsApi) GetNewsList(source string, limit int) *[]*models.Telegrap
 			return item.Name
 		})
 		item.SubjectTags = tagNames
-		logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
+		// logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
 	}
 	return news
 }
@@ -208,7 +225,7 @@ func (m MarketNewsApi) GetNewsList2(source string, limit int) *[]*models.Telegra
 			return item.Name
 		})
 		item.SubjectTags = tagNames
-		logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
+		// logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
 	}
 	return news
 }
@@ -229,7 +246,7 @@ func (m MarketNewsApi) GetTelegraphList(source string) *[]*models.Telegraph {
 			return item.Name
 		})
 		item.SubjectTags = tagNames
-		logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
+		// logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
 	}
 	return news
 }
@@ -252,7 +269,7 @@ func (m MarketNewsApi) GetTelegraphListWithPaging(source string, page, pageSize 
 			return item.Name
 		})
 		item.SubjectTags = tagNames
-		logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
+		// logger.SugaredLogger.Infof("tagNames %v ，SubjectTags：%s", tagNames, item.SubjectTags)
 	}
 	return news
 }
@@ -316,7 +333,7 @@ func (m MarketNewsApi) GetSinaNews(crawlTimeOut uint) *[]models.Telegraph {
 			if _, ok := lo.Find(telegraph.SubjectTags, func(item string) bool { return item == "焦点" }); ok {
 				telegraph.IsRed = true
 			}
-			logger.SugaredLogger.Infof("telegraph.SubjectTags:%v %s", telegraph.SubjectTags, telegraph.Content)
+			// logger.SugaredLogger.Infof("telegraph.SubjectTags:%v %s", telegraph.SubjectTags, telegraph.Content)
 
 			if telegraph.Content != "" {
 				telegraph.SentimentResult = AnalyzeSentiment(telegraph.Content).Description
@@ -443,10 +460,10 @@ func (m MarketNewsApi) TopStocksRankingList(date string) {
 		return
 	}
 	document.Find("table.list_table").Each(func(i int, s *goquery.Selection) {
-		title := strutil.Trim(s.Find("tr:first-child").First().Text())
-		logger.SugaredLogger.Infof("title:%s", title)
+		_ = strutil.Trim(s.Find("tr:first-child").First().Text())
+		// logger.SugaredLogger.Infof("title:%s", title)
 		s.Find("tr:not(:first-child)").Each(func(i int, s *goquery.Selection) {
-			logger.SugaredLogger.Infof("s:%s", strutil.RemoveNonPrintable(s.Text()))
+			// logger.SugaredLogger.Infof("s:%s", strutil.RemoveNonPrintable(s.Text()))
 		})
 	})
 
@@ -477,7 +494,7 @@ func (m MarketNewsApi) LongTiger(date string) *[]models.LongTigerRankData {
 		return ranks
 	}
 	js := string(resp.Body())
-	logger.SugaredLogger.Infof("resp:%s", js)
+	// logger.SugaredLogger.Infof("resp:%s", js)
 
 	js = strutil.ReplaceWithMap(js, map[string]string{
 		"callback(": "var data=",
@@ -488,9 +505,9 @@ func (m MarketNewsApi) LongTiger(date string) *[]models.LongTigerRankData {
 	_, err = vm.Run(js)
 	_, err = vm.Run("var data = JSON.stringify(data);")
 	value, err := vm.Get("data")
-	logger.SugaredLogger.Infof("resp-json:%s", value.String())
+	// logger.SugaredLogger.Infof("resp-json:%s", value.String())
 	data := gjson.Get(value.String(), "result.data")
-	logger.SugaredLogger.Infof("resp:%v", data)
+	// logger.SugaredLogger.Infof("resp:%v", data)
 	err = json.Unmarshal([]byte(data.String()), ranks)
 	if err != nil {
 		logger.SugaredLogger.Error(err)
@@ -566,7 +583,7 @@ func (m MarketNewsApi) StockResearchReport(stockCode string, days int) []any {
 		beginDate = time.Now().Add(-time.Duration(days) * 365 * time.Hour).Format("2006-01-02")
 	}
 
-	logger.SugaredLogger.Infof("StockResearchReport-stockCode:%s", stockCode)
+	// logger.SugaredLogger.Infof("StockResearchReport-stockCode:%s", stockCode)
 
 	type Req struct {
 		BeginTime    string      `json:"beginTime"`
@@ -680,6 +697,12 @@ func (m MarketNewsApi) EMDictCode(code string, cache *freecache.Cache) []any {
 }
 
 func (m MarketNewsApi) TradingViewNews() *[]models.Telegraph {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.SugaredLogger.Errorf("TradingViewNews panic: %v", r)
+		}
+	}()
+	
 	client := resty.New()
 	config := GetSettingConfig()
 	if config.HttpProxyEnabled && config.HttpProxy != "" {
@@ -691,7 +714,11 @@ func (m MarketNewsApi) TradingViewNews() *[]models.Telegraph {
 	//url := "https://news-mediator.tradingview.com/news-flow/v2/news?filter=area%3AWLD&filter=lang%3Azh-Hans&client=screener&streaming=false"
 	url := "https://news-mediator.tradingview.com/news-flow/v2/news?filter=lang%3Azh-Hans&client=screener&streaming=false"
 
-	resp, err := client.SetTimeout(time.Duration(15)*time.Second).R().
+	resp, err := client.SetTimeout(time.Duration(30)*time.Second).
+		SetRetryCount(3).
+		SetRetryWaitTime(5*time.Second).
+		SetRetryMaxWaitTime(20*time.Second).
+		R().
 		SetHeader("Host", "news-mediator.tradingview.com").
 		SetHeader("Origin", "https://cn.tradingview.com").
 		SetHeader("Referer", "https://cn.tradingview.com/").
@@ -704,13 +731,27 @@ func (m MarketNewsApi) TradingViewNews() *[]models.Telegraph {
 	respMap := map[string]any{}
 	err = json.Unmarshal(resp.Body(), &respMap)
 	if err != nil {
+		logger.SugaredLogger.Errorf("TradingViewNews JSON unmarshal error: %s", err.Error())
 		return news
 	}
-	items, err := json.Marshal(respMap["items"])
+	
+	items, exists := respMap["items"]
+	if !exists {
+		logger.SugaredLogger.Warn("TradingViewNews: no items field in response")
+		return news
+	}
+	
+	itemsBytes, err := json.Marshal(items)
 	if err != nil {
+		logger.SugaredLogger.Errorf("TradingViewNews items marshal error: %s", err.Error())
 		return news
 	}
-	json.Unmarshal(items, TVNews)
+	
+	err = json.Unmarshal(itemsBytes, TVNews)
+	if err != nil {
+		logger.SugaredLogger.Errorf("TradingViewNews TVNews unmarshal error: %s", err.Error())
+		return news
+	}
 
 	for i, a := range *TVNews {
 		if i > 10 {
@@ -776,36 +817,98 @@ func (m MarketNewsApi) TradingViewNewsDetail(id string) *models.TVNewsDetail {
 		logger.SugaredLogger.Errorf("TradingViewNewsDetail err:%s", err.Error())
 		return newsDetail
 	}
-	logger.SugaredLogger.Infof("resp:%+v", newsDetail)
+	// logger.SugaredLogger.Infof("resp:%+v", newsDetail)
 	return newsDetail
 }
 
 func (m MarketNewsApi) XUEQIUHotStock(size int, marketType string) *[]models.HotItem {
-	request := resty.New().SetTimeout(time.Duration(30) * time.Second).R()
-	_, err := request.
-		SetHeader("Host", "xueqiu.com").
-		SetHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0").
-		Get("https://xueqiu.com/hq#hot")
+	defer func() {
+		if r := recover(); r != nil {
+			logger.SugaredLogger.Errorf("XUEQIUHotStock panic: %v", r)
+		}
+	}()
+	
+	client := resty.New().
+		SetTimeout(time.Duration(30) * time.Second).
+		SetRetryCount(3).
+		SetRetryWaitTime(2 * time.Second)
+	
+	// 首先访问主页获取Cookie
+	logger.SugaredLogger.Info("XUEQIUHotStock: Fetching cookies from xueqiu.com...")
+	resp, err := client.R().
+		SetHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8").
+		SetHeader("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8").
+		SetHeader("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36").
+		SetHeader("Sec-Fetch-Dest", "document").
+		SetHeader("Sec-Fetch-Mode", "navigate").
+		SetHeader("Sec-Fetch-Site", "none").
+		Get("https://xueqiu.com/hq")
 
-	//cookies := resp.Header().Get("Set-Cookie")
-	//logger.SugaredLogger.Infof("cookies:%s", cookies)
-
-	url := fmt.Sprintf("https://stock.xueqiu.com/v5/stock/hot_stock/list.json?page=1&size=%d&_type=%s&type=%s", size, marketType, marketType)
-	res := &models.XUEQIUHot{}
-	_, err = request.
-		SetHeader("Host", "stock.xueqiu.com").
-		SetHeader("Origin", "https://xueqiu.com").
-		SetHeader("Referer", "https://xueqiu.com/").
-		SetHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0").
-		//SetHeader("Cookie", "cookiesu=871730774144180; device_id=ee75cebba8a35005c9e7baf7b7dead59; s=ch12b12pfi; Hm_lvt_1db88642e346389874251b5a1eded6e3=1746247619; xq_a_token=361dcfccb1d32a1d9b5b65f1a188b9c9ed1e687d; xqat=361dcfccb1d32a1d9b5b65f1a188b9c9ed1e687d; xq_r_token=450d1db0db9659a6af7cc9297bfa4fccf1776fae; xq_id_token=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJ1aWQiOi0xLCJpc3MiOiJ1YyIsImV4cCI6MTc1MzgzODAwNiwiY3RtIjoxNzUxMjUxMzc2MDY3LCJjaWQiOiJkOWQwbjRBWnVwIn0.TjEtQ5WEN4ajnVjVnY3J-Qq9LjL-F0eat9Cefv_tLJLqsPhzD2y8Lc1CeIu0Ceqhlad7O_yW1tR9nb2dIjDpyOPzWKxvwSOKXLm8XMoz4LMgE2pysBCH4TsetzHsEOhBsY467q-JX3WoFuqo-dqv1FfLSondZCspjEMFdgPFt2V-2iXJY05YUwcBVUvL74mT9ZjNq0KaDeRBJk_il6UR8yibG7RMbe9xWYz5dSO_wJwWuxvnZ8u9EXC2m-TV7-QHVxFHR_5e8Fodrzg0yIcLU4wBTSoIIQDUKqngajX2W-nUAdo6fr78NNDmoswFVH7T7XMuQciMAqj9MpMCVW3Sog; u=871730774144180; ssxmod_itna=iq+h7KAImDORKYQ4Y5G=nxBKDtD7D3qCD0dGMDxeq7tDRDFqApKDHtA68oon7ziBA0+PbZ9xGN4oYxiNDAPq0iDC+Wjxs9Orw5KQb9iqP4MAn0TbNsbtU22eqbCe=S3vTv6xoDHxY=DU1GzeieDx=PD5xDTDWeDGDD3DmnsDi5YD0KDjBYpH+omDYPDEBYDaxDbDimwY4GCrDDCtc5Dw6bmzDDzznL5WWAPzWffZg3YcFgxf8GwD7y3Dla4rMhw23=cz0Efdk0A5hYDXotDvhoY1/H6neEvOt3o=Q0ruT+5RuxoRhDxCmh5tGP32xBD5G0xS2xcb4quDK0Dy2ZmY/DDWM0qmEeSEDeOCIq1fw1misCY=WAzoOtMwDzGdUjpRk5Z0xQBDI2IMw4H7qNiNBLxWiDD; ssxmod_itna2=iq+h7KAImDORKYQ4Y5G=nxBKDtD7D3qCD0dGMDxeq7tDRDFqApKDHtA68oon7ziBA0+PbZYxD3boBmiEPtDFOEPAeFmDDsuGSxf46oGKwGHd8wtUjFe+oV1lxUzutkGly=nCyCjq=UTHxMxFCr1DsFiKPuEpPVO7GrOyk5Aymnc0+11AFND7v16PvwrFQH4I72=3O1OpK7rGw+poWNCxjj=Ka5QDFWAvEzrDFQcIH=GpKpS90FAyIzGcTyck+yhQKaojn96dRqeIh=HkaFrlGnKwzO+a49=F7/c/MejoR3QM20K9IIOymrMN2bsk2TRdKFiaf4O0ut2MauiOER=iQNW2WVgDrkKzD=57r577wEx2hwkqhf8T8BDvkHZRDirC0bNK4O=G3TSkd3wYwq8bst0t9qF/e3M87NYtU2IWYWzqd=BqEfdqGq0R8wxmqLzpeGeuwSTq1OAiB87gDrozjnGkwDKRdrLz8uDjQKVlGhWk8Wd/rXQjx4pG=BNqpW/6TS1wpfxzGf5CrUhtt0j0wC5AUFo2GbX+QXPzD2guxKXrx8lZUQlwWIHyEUz+OLh0eWUkfHfM0YWXlgOejnuUa06rW9y5maDPipGms751hxKcqLq62pQty4iX3QDF6SRQd3tfEBf3CH7r2xe2qq0qdOI5Ge=GezD/Us5Z0xQBwVAZ2N/XvD0HDD").
-		SetResult(res).
-		Get(url)
 	if err != nil {
-		logger.SugaredLogger.Errorf("XUEQIUHotStock err:%s", err.Error())
+		logger.SugaredLogger.Errorf("XUEQIUHotStock failed to get cookies: %v", err)
 		return &[]models.HotItem{}
 	}
-	//logger.SugaredLogger.Infof("XUEQIUHotStock:%+v", res)
+
+	// 提取Cookie
+	cookies := resp.Cookies()
+	logger.SugaredLogger.Infof("XUEQIUHotStock got %d cookies from xueqiu.com", len(cookies))
+	
+	if len(cookies) == 0 {
+		logger.SugaredLogger.Warn("XUEQIUHotStock: No cookies received, API may fail")
+	}
+
+	// 等待一下，模拟真实用户行为
+	time.Sleep(500 * time.Millisecond)
+
+	// 请求热门股票数据
+	url := fmt.Sprintf("https://stock.xueqiu.com/v5/stock/hot_stock/list.json?page=1&size=%d&_type=%s&type=%s", size, marketType, marketType)
+	logger.SugaredLogger.Infof("XUEQIUHotStock: Requesting hot stock data from: %s", url)
+	
+	res := &models.XUEQIUHot{}
+	
+	apiResp, err := client.R().
+		SetHeader("Accept", "application/json, text/plain, */*").
+		SetHeader("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8").
+		SetHeader("Origin", "https://xueqiu.com").
+		SetHeader("Referer", "https://xueqiu.com/hq").
+		SetHeader("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36").
+		SetHeader("Sec-Fetch-Dest", "empty").
+		SetHeader("Sec-Fetch-Mode", "cors").
+		SetHeader("Sec-Fetch-Site", "same-site").
+		SetCookies(cookies).
+		SetResult(res).
+		Get(url)
+		
+	if err != nil {
+		logger.SugaredLogger.Errorf("XUEQIUHotStock API request failed: %v", err)
+		return &[]models.HotItem{}
+	}
+	
+	logger.SugaredLogger.Infof("XUEQIUHotStock API response status: %s", apiResp.Status())
+	
+	if apiResp.IsError() {
+		logger.SugaredLogger.Errorf("XUEQIUHotStock API returned error status: %s, body: %s", apiResp.Status(), string(apiResp.Body()))
+		return &[]models.HotItem{}
+	}
+	
+	// 打印响应内容用于调试
+	logger.SugaredLogger.Debugf("XUEQIUHotStock API response body (first 500 chars): %s", string(apiResp.Body()[:min(500, len(apiResp.Body()))]))
+	
+	// 检查返回的数据是否有效
+	if res.Data.Items == nil || len(res.Data.Items) == 0 {
+		logger.SugaredLogger.Warnf("XUEQIUHotStock returned empty data. Full response: %s", string(apiResp.Body()))
+		return &[]models.HotItem{}
+	}
+	
+	logger.SugaredLogger.Infof("XUEQIUHotStock successfully fetched %d items", len(res.Data.Items))
 	return &res.Data.Items
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 func (m MarketNewsApi) HotEvent(size int) *[]models.HotEvent {
@@ -1059,7 +1162,7 @@ func (m MarketNewsApi) GetIndustryReportInfo(infoCode string) string {
 	if err != nil {
 		return ""
 	}
-	logger.SugaredLogger.Infof("GetIndustryReportInfo markdown:\n%s", markdown)
+	// logger.SugaredLogger.Infof("GetIndustryReportInfo markdown:\n%s", markdown)
 	return markdown
 }
 
@@ -1083,7 +1186,7 @@ func (m MarketNewsApi) ReutersNew() *models.ReutersNews {
 		logger.SugaredLogger.Errorf("ReutersNew err:%s", err.Error())
 		return news
 	}
-	logger.SugaredLogger.Infof("Articles:%+v", news.Result.Articles)
+	// logger.SugaredLogger.Infof("Articles:%+v", news.Result.Articles)
 	return news
 }
 
@@ -1095,8 +1198,8 @@ func (m MarketNewsApi) InteractiveAnswer(page int, pageSize int, keyWord string)
 	}
 	url := fmt.Sprintf("https://irm.cninfo.com.cn/newircs/index/search?_t=%d", time.Now().Unix())
 	answers := &models.InteractiveAnswer{}
-	logger.SugaredLogger.Infof("请求url:%s", url)
-	resp, err := client.SetTimeout(time.Duration(5)*time.Second).R().
+	// logger.SugaredLogger.Infof("请求url:%s", url)
+	_, err := client.SetTimeout(time.Duration(5)*time.Second).R().
 		SetHeader("Host", "irm.cninfo.com.cn").
 		SetHeader("Origin", "https://irm.cninfo.com.cn").
 		SetHeader("Referer", "https://irm.cninfo.com.cn/views/interactiveAnswer").
@@ -1114,7 +1217,7 @@ func (m MarketNewsApi) InteractiveAnswer(page int, pageSize int, keyWord string)
 	if err != nil {
 		logger.SugaredLogger.Errorf("InteractiveAnswer-err:%+v", err)
 	}
-	logger.SugaredLogger.Debugf("InteractiveAnswer-resp:%s", resp.Body())
+	// logger.SugaredLogger.Debugf("InteractiveAnswer-resp:%s", resp.Body())
 	return answers
 
 }
@@ -1133,18 +1236,23 @@ func (m MarketNewsApi) CailianpressWeb(searchWords string) *models.CailianpressW
 	if err != nil {
 		return nil
 	}
-	logger.SugaredLogger.Debug(res)
+	// logger.SugaredLogger.Debug(res)
 
 	return res
 }
 
 func (m MarketNewsApi) GetNews24HoursList(source string, limit int) *[]*models.Telegraph {
+	logger.SugaredLogger.Infof("GetNews24HoursList called: source='%s', limit=%d", source, limit)
+	
 	news := &[]*models.Telegraph{}
 	if source != "" {
 		db.Dao.Model(news).Preload("TelegraphTags").Where("source=? and created_at>?", source, time.Now().Add(-24*time.Hour)).Order("data_time desc,is_red desc").Limit(limit).Find(news)
 	} else {
 		db.Dao.Model(news).Preload("TelegraphTags").Where("created_at>?", time.Now().Add(-24*time.Hour)).Order("data_time desc,is_red desc").Limit(limit).Find(news)
 	}
+	
+	logger.SugaredLogger.Infof("GetNews24HoursList: Found %d news items from database", len(*news))
+	
 	// 内容去重
 	uniqueNews := make([]*models.Telegraph, 0)
 	seenContent := make(map[string]bool)
@@ -1165,5 +1273,7 @@ func (m MarketNewsApi) GetNews24HoursList(source string, limit int) *[]*models.T
 			uniqueNews = append(uniqueNews, item)
 		}
 	}
+	
+	logger.SugaredLogger.Infof("GetNews24HoursList: After deduplication, %d unique news items", len(uniqueNews))
 	return &uniqueNews
 }

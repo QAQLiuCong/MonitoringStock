@@ -75,33 +75,31 @@ function getIndex() {
 function  handleChart(){
   const formatUtil = echarts.format;
   AnalyzeSentimentWithFreqWeight("").then((res) => {
+    console.log("AnalyzeSentimentWithFreqWeight response:", res);
+    console.log("frequencies sample:", res.frequencies ? res.frequencies.slice(0, 3) : "no frequencies");
+    console.log("result:", res.result);
+    
     const treemapchart = echarts.init(chartRef.value);
     const gaugeChart=echarts.init(gaugeChartRef.value);
     let data = res['frequencies'].map(item => ({
-      name: item.Word,
-      // value: item.Frequency,
-      // value: item.Weight,
-      frequency: item.Frequency,
-      weight: item.Weight,
-      value: item.Score,
+      name: item.word,  // 改为小写
+      frequency: item.frequency,
+      weight: item.weight,
+      value: item.score,  // 改为小写
     }));
 
     let data2 = res['frequencies'].map(item => ({
-      name: item.Word,
-       value: item.Frequency,
-      // value: item.Weight,
-      frequency: item.Frequency,
-      weight: item.Weight,
-      //value: item.Score,
+      name: item.word,  // 改为小写
+      value: item.frequency,
+      frequency: item.frequency,
+      weight: item.weight,
     }));
 
     let data3 = res['frequencies'].map(item => ({
-      name: item.Word,
-      //value: item.Frequency,
-       value: item.Weight,
-      frequency: item.Frequency,
-      weight: item.Weight,
-      //value: item.Score,
+      name: item.word,  // 改为小写
+      value: item.weight,
+      frequency: item.frequency,
+      weight: item.weight,
     }));
 
     let option = {
@@ -269,7 +267,7 @@ function  handleChart(){
           },
           data: [
             {
-              value: res.result.Score*0.2,
+              value: res.result.score,  // 改为小写
               name: '市场情绪强弱'
             }
           ]

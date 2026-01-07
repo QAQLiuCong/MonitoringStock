@@ -219,8 +219,7 @@ func (a *App) syncNews() {
 	}
 	scanner := bufio.NewScanner(body)
 	for scanner.Scan() {
-		line := scanner.Text()
-		logger.SugaredLogger.Infof("Received data: %s", line)
+		// logger.SugaredLogger.Infof("Received data: %s", scanner.Text())
 		news := &models.NtfyNews{}
 		err := json.Unmarshal(scanner.Bytes(), news)
 		if err != nil {
@@ -340,8 +339,10 @@ func (a *App) domReady(ctx context.Context) {
 			a.cronEntrys["MonitorStockPrices"] = id
 		}
 		entryID, err := a.cron.AddFunc(fmt.Sprintf("@every %ds", interval+10), func() {
+			// logger.SugaredLogger.Info("Cron job: fetching news...")
 			//news := data.NewMarketNewsApi().GetNewTelegraph(30)
 			news := a.marketNewsApi.TelegraphList(30)
+			logger.SugaredLogger.Infof("Cron job: fetched %d news items", len(*news))
 			if config.EnablePushNews {
 				go a.NewsPush(news)
 			}
@@ -366,7 +367,7 @@ func (a *App) domReady(ctx context.Context) {
 			a.cronEntrys["newSinaNews"] = entryIDSina
 		}
 
-		entryIDTradingViewNews, err := a.cron.AddFunc(fmt.Sprintf("@every %ds", interval+10), func() {
+		entryIDTradingViewNews, err := a.cron.AddFunc(fmt.Sprintf("@every %ds", interval+120), func() {
 			news := a.marketNewsApi.TradingViewNews()
 			if config.EnablePushNews {
 				go a.NewsPush(news)

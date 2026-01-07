@@ -21,7 +21,7 @@ func Init(sqlitePath string) {
 			Colorful:                  false,
 			IgnoreRecordNotFoundError: true,
 			ParameterizedQueries:      false,
-			LogLevel:                  logger.Info,
+			LogLevel:                  logger.Warn, // 只显示警告和错误，不显示SQL查询
 		},
 	)
 	var openDb *gorm.DB

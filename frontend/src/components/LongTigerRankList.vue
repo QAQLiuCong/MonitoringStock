@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import {h, computed} from 'vue'
 import {onBeforeMount, ref} from 'vue'
 import {LongTigerRank} from "../../wailsjs/go/main/App";
-import {BrowserOpenURL} from "../../wailsjs/runtime";
 import {ArrowDownOutline} from "@vicons/ionicons5";
 import _ from "lodash";
 import KLineChart from "./KLineChart.vue";
 import MoneyTrend from "./moneyTrend.vue";
-import {NButton, NText, useMessage} from "naive-ui";
+import {NButton, NText, NTag, NPopover, NIcon, useMessage} from "naive-ui";
 const message = useMessage()
 
 const lhbList=  ref([])
@@ -115,10 +115,128 @@ function handleEXPLANATION(value, option){
     longTiger(SearchForm.value.dateValue)
   }
 }
+
+const columns = computed(() => [
+  {
+    title: '代码',
+    key: 'SECUCODE',
+    width: 100,
+    render: (row) => h(NTag, { bordered: false, type: 'info' }, { 
+      default: () => row.SECUCODE.split('.')[1].toLowerCase() + row.SECUCODE.split('.')[0] 
+    })
+  },
+  {
+    title: '名称',
+    key: 'SECURITY_NAME_ABBR',
+    width: 100,
+    render: (row) => h(
+      NPopover,
+      { trigger: 'hover', placement: 'right' },
+      {
+        trigger: () => h(
+          NButton,
+          { 
+            tag: 'a', 
+            text: true, 
+            type: row.CHANGE_RATE > 0 ? 'error' : 'success', 
+            bordered: false 
+          },
+          { default: () => row.SECURITY_NAME_ABBR }
+        ),
+        default: () => h(KLineChart, {
+          style: 'width: 800px',
+          code: row.SECUCODE.split('.')[1].toLowerCase() + row.SECUCODE.split('.')[0],
+          chartHeight: 500,
+          name: row.SECURITY_NAME_ABBR,
+          kDays: 20,
+          darkTheme: true
+        })
+      }
+    )
+  },
+  {
+    title: '收盘价',
+    key: 'CLOSE_PRICE',
+    width: 100,
+    render: (row) => h(NText, { type: row.CHANGE_RATE > 0 ? 'error' : 'success' }, { default: () => row.CLOSE_PRICE })
+  },
+  {
+    title: '涨跌幅',
+    key: 'CHANGE_RATE',
+    width: 100,
+    render: (row) => h(NText, { type: row.CHANGE_RATE > 0 ? 'error' : 'success' }, { default: () => row.CHANGE_RATE.toFixed(2) + '%' })
+  },
+  {
+    title: '龙虎榜净买额(万)',
+    key: 'BILLBOARD_NET_AMT',
+    width: 150,
+    render: (row) => h(
+      NPopover,
+      { trigger: 'hover', placement: 'right' },
+      {
+        trigger: () => h(
+          NButton,
+          { 
+            tag: 'a', 
+            text: true, 
+            type: row.BILLBOARD_NET_AMT > 0 ? 'error' : 'success', 
+            bordered: false 
+          },
+          { default: () => (row.BILLBOARD_NET_AMT / 10000).toFixed(2) }
+        ),
+        default: () => h(MoneyTrend, {
+          code: row.SECUCODE.split('.')[1].toLowerCase() + row.SECUCODE.split('.')[0],
+          name: row.SECURITY_NAME_ABBR,
+          days: 360,
+          darkTheme: true,
+          chartHeight: 500,
+          style: 'width: 800px'
+        })
+      }
+    )
+  },
+  {
+    title: '龙虎榜买入额(万)',
+    key: 'BILLBOARD_BUY_AMT',
+    width: 150,
+    render: (row) => h(NText, { type: 'error' }, { default: () => (row.BILLBOARD_BUY_AMT / 10000).toFixed(2) })
+  },
+  {
+    title: '龙虎榜卖出额(万)',
+    key: 'BILLBOARD_SELL_AMT',
+    width: 150,
+    render: (row) => h(NText, { type: 'success' }, { default: () => (row.BILLBOARD_SELL_AMT / 10000).toFixed(2) })
+  },
+  {
+    title: '龙虎榜成交额(万)',
+    key: 'BILLBOARD_DEAL_AMT',
+    width: 150,
+    render: (row) => h(NText, { type: 'info' }, { default: () => (row.BILLBOARD_DEAL_AMT / 10000).toFixed(2) })
+  },
+  {
+    title: () => h('div', {}, ['换手率 ', h(NIcon, {}, { default: () => h(ArrowDownOutline) })]),
+    key: 'TURNOVERRATE',
+    width: 120,
+    render: (row) => h(NText, { type: 'info' }, { default: () => row.TURNOVERRATE.toFixed(2) + '%' })
+  },
+  {
+    title: '流通市值(亿)',
+    key: 'FREE_MARKET_CAP',
+    width: 130,
+    render: (row) => h(NText, { type: 'info' }, { default: () => (row.FREE_MARKET_CAP / 100000000).toFixed(2) })
+  },
+  {
+    title: '上榜原因',
+    key: 'EXPLANATION',
+    width: 200,
+    render: (row) => h(NText, { type: 'info' }, { default: () => row.EXPLANATION })
+  }
+]);
 </script>
 
 <template>
-  <n-form :model="SearchForm" >
+<div style="height:100%">
+    <n-form :model="SearchForm" >
     <n-grid :cols="24" :x-gap="24">
       <n-form-item-gi  :span="4" label="日期" path="dateValue" label-placement="left">
         <n-date-picker   v-model:formatted-value="SearchForm.dateValue"
@@ -133,95 +251,15 @@ function handleEXPLANATION(value, option){
       </n-form-item-gi>
     </n-grid>
   </n-form>
-  <n-table :single-line="false" striped>
-    <n-thead>
-      <n-tr>
-        <n-th>代码</n-th>
-        <!--                <n-th width="90px">日期</n-th>-->
-        <n-th width="60px">名称</n-th>
-        <n-th>收盘价</n-th>
-        <n-th width="60px">涨跌幅</n-th>
-        <n-th>龙虎榜净买额(万)</n-th>
-        <n-th>龙虎榜买入额(万)</n-th>
-        <n-th>龙虎榜卖出额(万)</n-th>
-        <n-th>龙虎榜成交额(万)</n-th>
-        <!--                <n-th>市场总成交额(万)</n-th>-->
-        <!--                <n-th>净买额占总成交比</n-th>-->
-        <!--                <n-th>成交额占总成交比</n-th>-->
-        <n-th width="60px"  data-field="TURNOVERRATE">换手率<n-icon :component="ArrowDownOutline" /></n-th>
-        <n-th>流通市值(亿)</n-th>
-        <n-th>上榜原因</n-th>
-        <!--                <n-th>解读</n-th>-->
-      </n-tr>
-    </n-thead>
-    <n-tbody>
-      <n-tr v-for="(item, index) in lhbList" :key="index">
-        <n-td>
-          <n-tag :bordered=false type="info">{{ item.SECUCODE.split('.')[1].toLowerCase()+item.SECUCODE.split('.')[0] }}</n-tag>
-        </n-td>
-        <!--                <n-td>
-                          {{item.TRADE_DATE.substring(0,10)}}
-                        </n-td>-->
-        <n-td>
-          <!--                  <n-text :type="item.CHANGE_RATE>0?'error':'success'">{{ item.SECURITY_NAME_ABBR }}</n-text>-->
-          <n-popover trigger="hover" placement="right">
-            <template #trigger>
-              <n-button tag="a"  text :type="item.CHANGE_RATE>0?'error':'success'" :bordered=false >{{ item.SECURITY_NAME_ABBR }}</n-button>
-            </template>
-            <k-line-chart style="width: 800px" :code="item.SECUCODE.split('.')[1].toLowerCase()+item.SECUCODE.split('.')[0]" :chart-height="500" :name="item.SECURITY_NAME_ABBR" :k-days="20" :dark-theme="true"></k-line-chart>
-          </n-popover>
-        </n-td>
-        <n-td>
-          <n-text :type="item.CHANGE_RATE>0?'error':'success'">{{ item.CLOSE_PRICE }}</n-text>
-        </n-td>
-        <n-td>
-          <n-text :type="item.CHANGE_RATE>0?'error':'success'">{{ (item.CHANGE_RATE).toFixed(2) }}%</n-text>
-        </n-td>
-        <n-td>
-          <!--                  <n-text :type="item.BILLBOARD_NET_AMT>0?'error':'success'">{{ (item.BILLBOARD_NET_AMT/10000).toFixed(2) }}</n-text>-->
-
-
-          <n-popover trigger="hover" placement="right">
-            <template #trigger>
-              <n-button tag="a"  text :type="item.BILLBOARD_NET_AMT>0?'error':'success'" :bordered=false >{{ (item.BILLBOARD_NET_AMT/10000).toFixed(2) }}</n-button>
-            </template>
-            <money-trend :code="item.SECUCODE.split('.')[1].toLowerCase()+item.SECUCODE.split('.')[0]" :name="item.SECURITY_NAME_ABBR" :days="360" :dark-theme="true" :chart-height="500" style="width: 800px"></money-trend>
-          </n-popover>
-
-        </n-td>
-        <n-td>
-          <n-text :type="'error'">{{ (item.BILLBOARD_BUY_AMT/10000).toFixed(2) }}</n-text>
-        </n-td>
-        <n-td>
-          <n-text :type="'success'">{{ (item.BILLBOARD_SELL_AMT/10000).toFixed(2) }}</n-text>
-        </n-td>
-        <n-td>
-          <n-text :type="'info'">{{ (item.BILLBOARD_DEAL_AMT/10000).toFixed(2) }}</n-text>
-        </n-td>
-        <!--                <n-td>-->
-        <!--                  <n-text :type="'info'">{{ (item.ACCUM_AMOUNT/10000).toFixed(2) }}</n-text>-->
-        <!--                </n-td>-->
-        <!--                <n-td>-->
-        <!--                  <n-text :type="item.DEAL_NET_RATIO>0?'error':'success'">{{ (item.DEAL_NET_RATIO).toFixed(2) }}%</n-text>-->
-        <!--                </n-td>-->
-        <!--                <n-td>-->
-        <!--                  <n-text :type="'info'">{{ (item.DEAL_AMOUNT_RATIO).toFixed(2) }}%</n-text>-->
-        <!--                </n-td>-->
-        <n-td>
-          <n-text :type="'info'">{{ (item.TURNOVERRATE).toFixed(2) }}%</n-text>
-        </n-td>
-        <n-td>
-          <n-text :type="'info'">{{ (item.FREE_MARKET_CAP/100000000).toFixed(2) }}</n-text>
-        </n-td>
-        <n-td>
-          <n-text :type="'info'">{{ item.EXPLANATION }}</n-text>
-        </n-td>
-        <!--                <n-td>
-                          <n-text :type="item.CHANGE_RATE>0?'error':'success'">{{ item.EXPLAIN }}</n-text>
-                        </n-td>-->
-      </n-tr>
-    </n-tbody>
-  </n-table>
+  <n-data-table
+    :columns="columns"
+    :data="lhbList"
+    :max-height="'calc(100vh - 240px)'"
+    :striped="true"
+    :single-line="false"
+    :row-key="(row, index) => index"
+  />
+</div>
 </template>
 
 <style scoped>

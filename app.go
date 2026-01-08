@@ -1283,14 +1283,6 @@ func (a *App) GetTelegraphList(source string) *[]*models.Telegraph {
 	return telegraphs
 }
 
-func (a *App) GetStockComments(stockCode string, page int) []models.StockComment {
-	return data.NewStockCommentApi().GetStockComments(stockCode, page)
-}
-
-func (a *App) SearchStockComments(keyword string, page int) []models.StockComment {
-	return data.NewStockCommentApi().SearchStockComments(keyword, page)
-}
-
 func (a *App) ReFleshTelegraphList(source string) *[]*models.Telegraph {
 	//data.NewMarketNewsApi().GetNewTelegraph(30)
 	go a.marketNewsApi.TelegraphList(30)

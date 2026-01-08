@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import {h, computed} from 'vue'
 import {onBeforeMount, onUnmounted, ref} from 'vue'
 import {HotStock} from "../../wailsjs/go/main/App";
 import KLineChart from "./KLineChart.vue";
 import {ArrowBack, ArrowDown, ArrowUp} from "@vicons/ionicons5";
+import {NText, NTag, NPopover, NIcon} from "naive-ui";
 
 const {marketType}=defineProps(
     {
@@ -38,49 +40,82 @@ function getMarketCode(item) {
   }
   return ("gb_"+item.code).toLowerCase()
 }
+
+const columns = computed(() => [
+  {
+    title: '股票名称',
+    key: 'name',
+    width: 200,
+    render: (row) => h(
+      NPopover,
+      { trigger: 'hover', placement: 'right' },
+      {
+        trigger: () => h(NTag, { type: 'info', bordered: false }, { default: () => row.name + ' ' + row.code }),
+        default: () => h(KLineChart, {
+          style: 'width: 800px',
+          code: getMarketCode(row),
+          chartHeight: 500,
+          name: row.name,
+          kDays: 20,
+          darkTheme: true
+        })
+      }
+    )
+  },
+  {
+    title: '涨跌幅',
+    key: 'percent',
+    width: 100,
+    render: (row) => h(NText, { type: row.percent > 0 ? 'error' : 'success' }, { default: () => row.percent + '%' })
+  },
+  {
+    title: '当前价格',
+    key: 'current',
+    width: 100,
+    render: (row) => h(NText, { type: 'info' }, { default: () => row.current })
+  },
+  {
+    title: '热度',
+    key: 'value',
+    width: 100,
+    render: (row) => h(NText, { type: 'info' }, { default: () => row.value })
+  },
+  {
+    title: '热度变化',
+    key: 'increment',
+    width: 120,
+    render: (row) => h('div', {}, [
+      h(NText, { type: row.increment > 0 ? 'error' : 'success' }, { default: () => row.increment + ' ' }),
+      h(NIcon, {}, { default: () => row.increment > 0 ? h(ArrowUp) : h(ArrowDown) })
+    ])
+  },
+  {
+    title: '排名变化',
+    key: 'rank_change',
+    width: 120,
+    render: (row) => {
+      if (row.rank_change === 0) {
+        return h(NText, {}, { default: () => '' })
+      }
+      return h('div', {}, [
+        h(NText, { type: row.rank_change > 0 ? 'error' : 'success' }, { default: () => row.rank_change + ' ' }),
+        h(NIcon, {}, { default: () => row.rank_change > 0 ? h(ArrowUp) : h(ArrowDown) })
+      ])
+    }
+  }
+]);
 </script>
 
 <template>
-  <n-table striped size="small">
-    <n-thead>
-      <n-tr>
-        <n-th>股票名称</n-th>
-        <n-th>涨跌幅</n-th>
-        <n-th>当前价格</n-th>
-        <n-th>热度</n-th>
-        <n-th>热度变化</n-th>
-        <n-th>排名变化</n-th>
-      </n-tr>
-    </n-thead>
-    <n-tbody>
-      <n-tr v-for="item in list" :key="item.code">
-        <n-td><n-text type="info">
-          <n-popover trigger="hover" placement="right">
-            <template #trigger>
-              <n-tag type="info"  :bordered="false">  {{item.name}} {{item.code}}</n-tag>
-            </template>
-            <k-line-chart style="width: 800px" :code="getMarketCode(item)" :chart-height="500" :name="item.name" :k-days="20" :dark-theme="true"></k-line-chart>
-          </n-popover>
-        </n-text></n-td>
-        <n-td><n-text :type="item.percent>0?'error':'success'">{{item.percent}}%</n-text></n-td>
-        <n-td><n-text type="info">{{item.current}}</n-text></n-td>
-        <n-td><n-text type="info">{{item.value}}</n-text></n-td>
-        <n-td><n-text  :type="item.increment>0?'error':'success'">
-          {{item.increment}}
-          <n-icon v-if="item.increment>0" :component="ArrowUp"/>
-          <n-icon v-else :component="ArrowDown"/>
-        </n-text></n-td>
-        <n-td>
-          <n-text  :type="item.rank_change>0?'error':'success'">
-            {{item.rank_change}}
-            <n-icon v-if="item.rank_change>0" :component="ArrowUp"/>
-            <n-text v-else-if="item.rank_change==0" ></n-text>
-            <n-icon v-else :component="ArrowDown"/>
-          </n-text>
-        </n-td>
-      </n-tr>
-    </n-tbody>
-  </n-table>
+  <n-data-table
+    :columns="columns"
+    :data="list"
+    :max-height="'calc(100vh - 350px)'"
+    :striped="true"
+    :single-line="false"
+    size="small"
+    :row-key="(row) => row.code"
+  />
 </template>
 
 <style scoped>

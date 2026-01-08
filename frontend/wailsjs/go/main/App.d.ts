@@ -56,8 +56,6 @@ export function GetMoneyRankSina(arg1:string):Promise<Array<Record<string, any>>
 
 export function GetPromptTemplates(arg1:string,arg2:string):Promise<any>;
 
-export function GetStockComments(arg1:string,arg2:number):Promise<Array<models.StockComment>>;
-
 export function GetStockCommonKLine(arg1:string,arg2:string,arg3:number):Promise<any>;
 
 export function GetStockKLine(arg1:string,arg2:string,arg3:number):Promise<any>;
@@ -113,8 +111,6 @@ export function SaveImage(arg1:string,arg2:string):Promise<string>;
 export function SaveWordFile(arg1:string,arg2:string):Promise<string>;
 
 export function SearchStock(arg1:string):Promise<Record<string, any>>;
-
-export function SearchStockComments(arg1:string,arg2:number):Promise<Array<models.StockComment>>;
 
 export function SendDingDingMessage(arg1:string,arg2:string):Promise<string>;
 

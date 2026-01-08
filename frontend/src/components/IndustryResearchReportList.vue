@@ -1,9 +1,9 @@
 <script setup>
-import {onBeforeMount, ref} from 'vue'
+import {computed, h, onBeforeMount, ref} from 'vue'
 import {GetStockList, IndustryResearchReport,EMDictCode} from "../../wailsjs/go/main/App";
 import {ArrowDownOutline, CaretDown, CaretUp, PulseOutline, Refresh, RefreshCircleSharp,} from "@vicons/ionicons5";
 
-import {useMessage} from "naive-ui";
+import {NText, NTag, NIcon, NFlex, NEllipsis, useMessage} from "naive-ui";
 import {BrowserOpenURL} from "../../wailsjs/runtime";
 
 const message=useMessage()
@@ -61,53 +61,91 @@ function EMDictCodeList(keyVal){
 function handleSearch(value) {
   getIndustryResearchReport(value)
 }
+
+const columns = computed(() => [
+  {
+    title: '行业',
+    key: 'industryName',
+    width: 120,
+    render: (row) => h(NTag, { type: 'info', bordered: false }, { default: () => row.industryName })
+  },
+  {
+    title: '标题',
+    key: 'title',
+    width: 300,
+    ellipsis: { tooltip: true },
+    render: (row) => h('a', { 
+      style: 'cursor: pointer;',
+      onClick: () => openWin(row.infoCode) 
+    }, [
+      h(NText, { type: 'success' }, { default: () => row.title })
+    ])
+  },
+  {
+    title: '东财评级',
+    key: 'emRatingName',
+    width: 100,
+    render: (row) => h(NText, { type: row.emRatingName === '增持' ? 'error' : 'info' }, { 
+      default: () => row.emRatingName 
+    })
+  },
+  {
+    title: '评级变动',
+    key: 'ratingChange',
+    width: 100,
+    render: (row) => h(NText, { type: row.ratingChange === 0 ? 'error' : 'info' }, { 
+      default: () => ratingChangeName(row.ratingChange) 
+    })
+  },
+  {
+    title: '机构评级',
+    key: 'sRatingName',
+    width: 100
+  },
+  {
+    title: '分析师',
+    key: 'researcher',
+    width: 120,
+    render: (row) => h(NEllipsis, { style: 'max-width: 120px' }, { default: () => row.researcher })
+  },
+  {
+    title: '机构',
+    key: 'orgSName',
+    width: 120,
+    ellipsis: { tooltip: true }
+  },
+  {
+    title: () => h(NFlex, { justify: 'space-between' }, {
+      default: () => [
+        '日期',
+        h(NIcon, { 
+          color: '#409EFF', 
+          size: 20, 
+          component: RefreshCircleSharp,
+          style: 'cursor: pointer;',
+          onClick: () => getIndustryResearchReport('')
+        })
+      ]
+    }),
+    key: 'publishDate',
+    width: 120,
+    render: (row) => row.publishDate.substring(0, 10)
+  }
+]);
 </script>
 
 <template>
   <n-card>
     <n-auto-complete  :options="options" placeholder="请输入行业名称关键词搜索"  clearable filterable  :on-select="handleSearch"   :on-update:value="EMDictCodeList" />
   </n-card>
-  <n-table striped size="small">
-    <n-thead>
-      <n-tr>
-<!--        <n-th>代码</n-th>-->
-<!--        <n-th>名称</n-th>-->
-        <n-th>行业</n-th>
-        <n-th>标题</n-th>
-        <n-th>东财评级</n-th>
-        <n-th>评级变动</n-th>
-        <n-th>机构评级</n-th>
-        <n-th>分析师</n-th>
-        <n-th>机构</n-th>
-        <n-th> <n-flex justify="space-between">日期<n-icon @click="getIndustryResearchReport" color="#409EFF" :size="20"  :component="RefreshCircleSharp"/></n-flex></n-th>
-      </n-tr>
-    </n-thead>
-    <n-tbody>
-      <n-tr v-for="item in list" :key="item.infoCode">
-<!--        <n-td>{{item.stockCode}}</n-td>-->
-<!--        <n-td :title="item.stockCode">-->
-<!--          <n-popover trigger="hover" placement="right">-->
-<!--            <template #trigger>-->
-<!--              <n-tag type="info"  :bordered="false">{{item.stockName}}</n-tag>-->
-<!--            </template>-->
-<!--            <k-line-chart style="width: 800px" :code="getmMarketCode(item.market,item.stockCode)" :chart-height="500" :name="item.stockName" :k-days="20" :dark-theme="true"></k-line-chart>-->
-<!--          </n-popover>-->
-<!--        </n-td>-->
-        <n-td><n-tag type="info"  :bordered="false">{{item.industryName}}</n-tag></n-td>
-        <n-td>
-          <n-a type="info"  @click="openWin(item.infoCode)"><n-text type="success">{{item.title}}</n-text></n-a>
-        </n-td>
-        <n-td><n-text :type="item.emRatingName==='增持'?'error':'info'">
-          {{item.emRatingName}}
-        </n-text></n-td>
-        <n-td><n-text :type="item.ratingChange===0?'error':'info'">{{ratingChangeName(item.ratingChange)}}</n-text></n-td>
-        <n-td>{{item.sRatingName	}}</n-td>
-        <n-td><n-ellipsis style="max-width: 120px">{{item.researcher}}</n-ellipsis></n-td>
-        <n-td>{{item.orgSName}}</n-td>
-        <n-td>{{item.publishDate.substring(0,10)}}</n-td>
-      </n-tr>
-    </n-tbody>
-</n-table>
+  <n-data-table 
+    :columns="columns" 
+    :data="list" 
+    :max-height="'calc(100vh - 250px)'"
+    striped
+    size="small"
+    :row-key="(row) => row.infoCode"
+  />
 </template>
 
 <style scoped>

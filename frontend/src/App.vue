@@ -33,7 +33,7 @@ import {Dragon, Fire, FirefoxBrowser, Gripfire, Robot} from "@vicons/fa";
 import {ReportSearch} from "@vicons/tabler";
 import {LocalFireDepartmentRound} from "@vicons/material";
 import {BoxSearch20Regular, CommentNote20Filled} from "@vicons/fluent";
-import {FireFilled, FireOutlined, NotificationFilled, StockOutlined} from "@vicons/antd";
+import {FireFilled, NotificationFilled, StockOutlined} from "@vicons/antd";
 
 
 
@@ -445,23 +445,6 @@ const menuOptions = ref([
     key: 'agent',
     show:enableAgent.value,
     icon: renderIcon(Robot),
-  },
-  {
-    label: () =>
-        h(
-            RouterLink,
-            {
-              to: {
-                name: 'comments',
-              },
-              onClick: () => {
-                activeKey.value = 'comments'
-              },
-            },
-            {default: () => '股吧评论'}
-        ),
-    key: 'comments',
-    icon: renderIcon(CommentNote20Filled),
   },
   {
     label: () =>

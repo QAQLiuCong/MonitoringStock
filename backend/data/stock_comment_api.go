@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"go-stock/backend/logger"
 	"go-stock/backend/models"
-	"net/url"
 	"strings"
 	"time"
 
@@ -131,126 +130,6 @@ func (s *StockCommentApi) GetStockComments(stockCode string, page int) []models.
 		}
 	} else {
 		logger.SugaredLogger.Warnf("No article_list found in %s", url)
-	}
-
-	return comments
-}
-
-/**
- * SearchStockComments 根据关键词搜索股吧评论
- * @param keyword 搜索关键词
- * @param page 页码
- * @return []models.StockComment 评论列表
- */
-func (s *StockCommentApi) SearchStockComments(keyword string, page int) []models.StockComment {
-	// 直接使用东方财富搜索 API (JSONP) 进行全站股吧搜索
-	// 不再尝试解析股票代码跳转到特定贴吧，以满足用户“搜索”的需求
-
-	// API 参数
-	param := map[string]interface{}{
-		"uid":       "",
-		"keyword":   keyword,
-		"type":      []string{"guba"}, // 搜索股吧
-		"pageIndex": page,
-		"pageSize":  20,
-		"sort":      "default", // 默认排序
-	}
-	paramJson, _ := json.Marshal(param)
-
-	apiUrl := "https://search-api-web.eastmoney.com/search/jsonp"
-	vals := url.Values{}
-	vals.Add("cb", "jQuery123") // 回调函数名
-	vals.Add("param", string(paramJson))
-
-	fullUrl := apiUrl + "?" + vals.Encode()
-
-	client := resty.New()
-	client.SetTimeout(10 * time.Second)
-	resp, err := client.R().
-		SetHeader("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36").
-		SetHeader("Referer", "https://so.eastmoney.com/").
-		Get(fullUrl)
-
-	if err != nil {
-		logger.SugaredLogger.Errorf("Failed to search from API: %v", err)
-		return nil
-	}
-
-	body := string(resp.Body())
-
-	// 处理 JSONP: 去掉 jQuery123(...)
-	start := strings.Index(body, "(")
-	end := strings.LastIndex(body, ")")
-	if start == -1 || end == -1 {
-		logger.SugaredLogger.Warnf("Invalid JSONP response: %s", body)
-		return nil
-	}
-
-	jsonStr := body[start+1 : end]
-
-	var result map[string]interface{}
-	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
-		logger.SugaredLogger.Errorf("Failed to unmarshal search json: %v", err)
-		return nil
-	}
-
-	// 检查是否有 result 字段
-	resData, ok := result["result"].(map[string]interface{})
-	if !ok {
-		logger.SugaredLogger.Warnf("No 'result' field in response")
-		return nil
-	}
-
-	// 获取 guba 列表
-	gubaList, ok := resData["guba"].([]interface{})
-	if !ok || len(gubaList) == 0 {
-		return nil
-	}
-
-	var comments []models.StockComment
-	for _, item := range gubaList {
-		itemMap, ok := item.(map[string]interface{})
-		if !ok {
-			continue
-		}
-
-		// 提取字段
-		title, _ := itemMap["Title"].(string)
-		content, _ := itemMap["Content"].(string)
-		itemUrl, _ := itemMap["Url"].(string)
-		showTime, _ := itemMap["ShowTime"].(string)
-		author, _ := itemMap["UserNickname"].(string)
-		stockName, _ := itemMap["StockName"].(string)
-		stockCodeStr, _ := itemMap["StockCode"].(string)
-		readCountStr, _ := itemMap["ReadCount"].(string)       // API 可能返回字符串或数字
-		commentCountStr, _ := itemMap["CommentCount"].(string) // API 可能返回字符串或数字
-
-		// 简单的格式转换
-		readCount := 0
-		commentCount := 0
-		fmt.Sscanf(readCountStr, "%d", &readCount)
-		fmt.Sscanf(commentCountStr, "%d", &commentCount)
-
-		// 移除 content 中的 HTML 标签（如果有）
-		// 这里简单处理，实际可能需要更复杂的正则
-		content = strings.ReplaceAll(content, "<em>", "")
-		content = strings.ReplaceAll(content, "</em>", "")
-
-		title = strings.ReplaceAll(title, "<em>", "")
-		title = strings.ReplaceAll(title, "</em>", "")
-
-		comments = append(comments, models.StockComment{
-			Title:        title,
-			Url:          itemUrl,
-			Content:      content,
-			Author:       author,
-			PublishTime:  showTime,
-			LastTime:     showTime,
-			StockName:    stockName,
-			StockCode:    stockCodeStr,
-			ReadCount:    readCount,
-			CommentCount: commentCount,
-		})
 	}
 
 	return comments

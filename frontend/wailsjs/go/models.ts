@@ -743,36 +743,6 @@ export namespace models {
 	        this.description = source["description"];
 	    }
 	}
-	export class StockComment {
-	    title: string;
-	    url: string;
-	    read_count: number;
-	    comment_count: number;
-	    author: string;
-	    publish_time: string;
-	    last_time: string;
-	    stock_name?: string;
-	    stock_code?: string;
-	    content?: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new StockComment(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.title = source["title"];
-	        this.url = source["url"];
-	        this.read_count = source["read_count"];
-	        this.comment_count = source["comment_count"];
-	        this.author = source["author"];
-	        this.publish_time = source["publish_time"];
-	        this.last_time = source["last_time"];
-	        this.stock_name = source["stock_name"];
-	        this.stock_code = source["stock_code"];
-	        this.content = source["content"];
-	    }
-	}
 	export class VersionInfo {
 	    ID: number;
 	    // Go type: time

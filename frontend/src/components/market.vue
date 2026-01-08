@@ -19,7 +19,7 @@ import {EventsOff, EventsOn} from "../../wailsjs/runtime";
 import NewsList from "./newsList.vue";
 import KLineChart from "./KLineChart.vue";
 import { CaretDown, CaretUp, PulseOutline,} from "@vicons/ionicons5";
-import {NAvatar, NButton, NFlex, NText, useMessage, useNotification} from "naive-ui";
+import {NAvatar, NButton, NFlex, NText, NTag, NIcon, useMessage, useNotification} from "naive-ui";
 import {MdPreview} from "md-editor-v3";
 import {useRoute} from 'vue-router'
 import RankTable from "./rankTable.vue";
@@ -223,6 +223,63 @@ function industryRank() {
   })
 }
 
+const industryRankColumns = computed(() => [
+  {
+    title: '行业名称',
+    key: 'bd_name',
+    width: 120,
+    fixed: 'left',
+    render: (row) => h(NTag, { bordered: false, type: 'info' }, { default: () => row.bd_name })
+  },
+  {
+    title: () => h('div', { 
+      style: 'cursor: pointer;',
+      onClick: changeIndustryRankSort 
+    }, [
+      '行业涨幅 ',
+      h(NIcon, {}, { 
+        default: () => sort.value === '0' ? h(CaretDown) : h(CaretUp)
+      })
+    ]),
+    key: 'bd_zdf',
+    width: 120,
+    render: (row) => h(NText, { type: row.bd_zdf > 0 ? 'error' : 'success' }, { default: () => row.bd_zdf + '%' })
+  },
+  {
+    title: '行业5日涨幅',
+    key: 'bd_zdf5',
+    width: 130,
+    render: (row) => h(NText, { type: row.bd_zdf5 > 0 ? 'error' : 'success' }, { default: () => row.bd_zdf5 + '%' })
+  },
+  {
+    title: '行业20日涨幅',
+    key: 'bd_zdf20',
+    width: 140,
+    render: (row) => h(NText, { type: row.bd_zdf20 > 0 ? 'error' : 'success' }, { default: () => row.bd_zdf20 + '%' })
+  },
+  {
+    title: '领涨股',
+    key: 'nzg_name',
+    width: 200,
+    render: (row) => h('div', {}, [
+      h(NText, { type: row.nzg_zdf > 0 ? 'error' : 'success' }, { default: () => row.nzg_name + ' ' }),
+      h(NText, { type: 'info' }, { default: () => row.nzg_code })
+    ])
+  },
+  {
+    title: '涨幅',
+    key: 'nzg_zdf',
+    width: 100,
+    render: (row) => h(NText, { type: row.nzg_zdf > 0 ? 'error' : 'success' }, { default: () => row.nzg_zdf + '%' })
+  },
+  {
+    title: '最新价',
+    key: 'nzg_zxj',
+    width: 100,
+    render: (row) => h(NText, { type: row.nzg_zdf > 0 ? 'error' : 'success' }, { default: () => row.nzg_zxj })
+  }
+]);
+
 function reAiSummary() {
   aiSummary.value = ""
   summaryModal.value = true
@@ -336,9 +393,7 @@ function ReFlesh(source) {
   //console.log("ReFlesh:", source)
   ReFleshTelegraphList(source).then(res => {
     if (source === "财联社电报") {
-      telegraphList.value = res
-    }
-    if (source === "新浪财经") {
+      telegraphList.value = res 
       sinaNewsList.value = res
     }
     if (source === "外媒") {
@@ -349,9 +404,15 @@ function ReFlesh(source) {
 </script>
 
 <template>
-  <n-card>
-    <n-tabs type="line" animated @update-value="updateTab" :value="nowTab" style="--wails-draggable:no-drag">
-      <n-tab-pane name="市场快讯" tab="市场快讯">
+  <n-card style="height: calc(100vh - 100px); display: flex; flex-direction: column;">
+    <n-tabs 
+      type="line" 
+      animated 
+      @update-value="updateTab" 
+      :value="nowTab" 
+      style="--wails-draggable:no-drag; flex: 1; display: flex; flex-direction: column;"
+    >
+      <n-tab-pane name="市场快讯" tab="市场快讯" style="height: 100%; overflow: hidden;">
         <n-grid :cols="1" :y-gap="0">
           <n-gi>
             <AnalyzeMartket :dark-theme="darkTheme" :chart-height="300" :kDays="1" :name="'最近24小时热词'" />
@@ -373,9 +434,9 @@ function ReFlesh(source) {
         </n-grid>
 
       </n-tab-pane>
-      <n-tab-pane name="全球股指" tab="全球股指">
-        <n-tabs type="segment" animated>
-          <n-tab-pane name="全球指数" tab="全球指数">
+      <n-tab-pane name="全球股指" tab="全球股指" style="height: 100%; overflow: hidden;">
+        <n-tabs type="segment" animated style="height: 100%; display: flex; flex-direction: column;">
+          <n-tab-pane name="全球指数" tab="全球指数" style="height: 100%; overflow: hidden;">
             <n-grid :cols="5" :y-gap="0">
               <n-gi v-for="(val, key) in globalStockIndexes" :key="key">
                 <n-list bordered>
@@ -410,255 +471,176 @@ function ReFlesh(source) {
               </n-gi>
             </n-grid>
           </n-tab-pane>
-          <n-tab-pane name="上证指数" tab="上证指数">
+          <n-tab-pane name="上证指数" tab="上证指数" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000001" :chart-height="panelHeight" name="上证指数" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="深证成指" tab="深证成指">
+          <n-tab-pane name="深证成指" tab="深证成指" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sz399001" :chart-height="panelHeight" name="深证成指" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="创业板指" tab="创业板指">
+          <n-tab-pane name="创业板指" tab="创业板指" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sz399006" :chart-height="panelHeight" name="创业板指" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="恒生指数" tab="恒生指数">
+          <n-tab-pane name="恒生指数" tab="恒生指数" style="height: 100%; overflow: hidden;">
             <k-line-chart code="hkHSI" :chart-height="panelHeight" name="恒生指数" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="纳斯达克" tab="纳斯达克">
+          <n-tab-pane name="纳斯达克" tab="纳斯达克" style="height: 100%; overflow: hidden;">
             <k-line-chart code="us.IXIC" :chart-height="panelHeight" name="纳斯达克" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="道琼斯" tab="道琼斯">
+          <n-tab-pane name="道琼斯" tab="道琼斯" style="height: 100%; overflow: hidden;">
             <k-line-chart code="us.DJI" :chart-height="panelHeight" name="道琼斯" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="标普500" tab="标普500">
+          <n-tab-pane name="标普500" tab="标普500" style="height: 100%; overflow: hidden;">
             <k-line-chart code="us.INX" :chart-height="panelHeight" name="标普500" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
         </n-tabs>
       </n-tab-pane>
-      <n-tab-pane name="重大指数" tab="重大指数">
-        <n-tabs type="segment" animated>
-          <n-tab-pane name="恒生科技指数" tab="恒生科技指数">
+      <n-tab-pane name="重大指数" tab="重大指数" style="height: 100%; overflow: hidden;">
+        <n-tabs type="segment" animated style="height: 100%; display: flex; flex-direction: column;">
+          <n-tab-pane name="恒生科技指数" tab="恒生科技指数" style="height: 100%; overflow: hidden;">
             <k-line-chart code="hkHSTECH" :chart-height="panelHeight" name="恒生科技指数" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="科创50" tab="科创50"  >
+          <n-tab-pane name="科创50" tab="科创50" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000688" :chart-height="panelHeight" name="科创50" :k-days="20"  
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="科创芯片" tab="科创芯片"  >
+          <n-tab-pane name="科创芯片" tab="科创芯片" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000685" :chart-height="panelHeight" name="科创芯片" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="证券龙头" tab="证券龙头"  >
+          <n-tab-pane name="证券龙头" tab="证券龙头" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sz399437" :chart-height="panelHeight" name="证券龙头" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="高端装备" tab="高端装备"  >
+          <n-tab-pane name="高端装备" tab="高端装备" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sz399437" :chart-height="panelHeight" name="高端装备" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="中证银行" tab="中证银行">
+          <n-tab-pane name="中证银行" tab="中证银行" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sz399986" :chart-height="panelHeight" name="中证银行" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="上证医药" tab="上证医药">
+          <n-tab-pane name="上证医药" tab="上证医药" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000037" :chart-height="panelHeight" name="上证医药" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="沪深300" tab="沪深300">
+          <n-tab-pane name="沪深300" tab="沪深300" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000300" :chart-height="panelHeight" name="沪深300" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="上证50" tab="上证50">
+          <n-tab-pane name="上证50" tab="上证50" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000016" :chart-height="panelHeight" name="上证50" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="中证A500" tab="中证A500">
+          <n-tab-pane name="中证A500" tab="中证A500" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000510" :chart-height="panelHeight" name="中证A500" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="中证1000" tab="中证1000">
+          <n-tab-pane name="中证1000" tab="中证1000" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sh000852" :chart-height="panelHeight" name="中证1000" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="中证白酒" tab="中证白酒">
+          <n-tab-pane name="中证白酒" tab="中证白酒" style="height: 100%; overflow: hidden;">
             <k-line-chart code="sz399997" :chart-height="panelHeight" name="中证白酒" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="富时中国三倍做多" tab="富时中国三倍做多">
+          <n-tab-pane name="富时中国三倍做多" tab="富时中国三倍做多" style="height: 100%; overflow: hidden;">
             <k-line-chart code="usYINN.AM" :chart-height="panelHeight" name="富时中国三倍做多" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
-          <n-tab-pane name="VIX恐慌指数" tab="VIX恐慌指数">
+          <n-tab-pane name="VIX恐慌指数" tab="VIX恐慌指数" style="height: 100%; overflow: hidden;">
             <k-line-chart code="usUVXY.AM" :chart-height="panelHeight" name="VIX恐慌指数" :k-days="20"
                           :dark-theme="true"></k-line-chart>
           </n-tab-pane>
         </n-tabs>
       </n-tab-pane>
-      <n-tab-pane name="行业排名" tab="行业排名">
-        <n-tabs type="card" animated>
-          <n-tab-pane name="行业涨幅排名" tab="行业涨幅排名">
-            <n-table striped>
-              <n-thead>
-                <n-tr>
-                  <n-th>行业名称</n-th>
-                  <n-th @click="changeIndustryRankSort">行业涨幅
-                    <n-icon v-if="sort==='0'" :component="CaretDown"/>
-                    <n-icon v-if="sort==='1'" :component="CaretUp"/>
-                  </n-th>
-                  <n-th>行业5日涨幅</n-th>
-                  <n-th>行业20日涨幅</n-th>
-                  <n-th>领涨股</n-th>
-                  <n-th>涨幅</n-th>
-                  <n-th>最新价</n-th>
-                </n-tr>
-              </n-thead>
-              <n-tbody>
-                <n-tr v-for="item in industryRanks" :key="item.bd_code">
-                  <n-td>
-                    <n-tag :bordered=false type="info">{{ item.bd_name }}</n-tag>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.bd_zdf>0?'error':'success'">{{ item.bd_zdf }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.bd_zdf5>0?'error':'success'">{{ item.bd_zdf5 }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.bd_zdf20>0?'error':'success'">{{ item.bd_zdf20 }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.nzg_zdf>0?'error':'success'"> {{ item.nzg_name }}
-                      <n-text type="info">{{ item.nzg_code }}</n-text>
-                    </n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.nzg_zdf>0?'error':'success'"> {{ item.nzg_zdf }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.nzg_zdf>0?'error':'success'">{{ item.nzg_zxj }}</n-text>
-                  </n-td>
-                </n-tr>
-              </n-tbody>
-            </n-table>
-            <n-table striped>
-              <n-thead>
-                <n-tr>
-                  <n-th>行业名称</n-th>
-                  <n-th @click="changeIndustryRankSort">行业涨幅
-                    <n-icon v-if="sort==='0'" :component="CaretDown"/>
-                    <n-icon v-if="sort==='1'" :component="CaretUp"/>
-                  </n-th>
-                  <n-th>行业5日涨幅</n-th>
-                  <n-th>行业20日涨幅</n-th>
-                  <n-th>领涨股</n-th>
-                  <n-th>涨幅</n-th>
-                  <n-th>最新价</n-th>
-                </n-tr>
-              </n-thead>
-              <n-tbody>
-                <n-tr v-for="item in industryRanks" :key="item.bd_code">
-                  <n-td>
-                    <n-tag :bordered=false type="info">{{ item.bd_name }}</n-tag>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.bd_zdf>0?'error':'success'">{{ item.bd_zdf }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.bd_zdf5>0?'error':'success'">{{ item.bd_zdf5 }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.bd_zdf20>0?'error':'success'">{{ item.bd_zdf20 }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.nzg_zdf>0?'error':'success'"> {{ item.nzg_name }}
-                      <n-text type="info">{{ item.nzg_code }}</n-text>
-                    </n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.nzg_zdf>0?'error':'success'"> {{ item.nzg_zdf }}%</n-text>
-                  </n-td>
-                  <n-td>
-                    <n-text :type="item.nzg_zdf>0?'error':'success'">{{ item.nzg_zxj }}</n-text>
-                  </n-td>
-                </n-tr>
-              </n-tbody>
-            </n-table>
+      <n-tab-pane name="行业排名" tab="行业排名" style="height: 100%; overflow: hidden;">
+        <n-tabs type="card" animated style="height: 100%; display: flex; flex-direction: column;">
+          <n-tab-pane name="行业涨幅排名" tab="行业涨幅排名" style="height: 100%; overflow: hidden;">
+            <n-data-table 
+              :columns="industryRankColumns" 
+              :data="industryRanks" 
+              :max-height="panelHeight"
+              striped
+              :row-key="(row) => row.bd_code"
+            />
           </n-tab-pane>
-          <n-tab-pane name="行业资金排名(净流入)" tab="行业资金排名">
+          <n-tab-pane name="行业资金排名(净流入)" tab="行业资金排名" style="height: 100%; overflow: hidden;">
             <industryMoneyRank :fenlei="'0'" :header-title="'行业资金排名(净流入)'" :sort="'netamount'"/>
           </n-tab-pane>
-          <n-tab-pane name="证监会行业资金排名(净流入)" tab="证监会行业资金排名">
+          <n-tab-pane name="证监会行业资金排名(净流入)" tab="证监会行业资金排名" style="height: 100%; overflow: hidden;">
             <industryMoneyRank :fenlei="'2'" :header-title="'证监会行业资金排名(净流入)'" :sort="'netamount'"/>
           </n-tab-pane>
-          <n-tab-pane name="概念板块资金排名(净流入)" tab="概念板块资金排名">
+          <n-tab-pane name="概念板块资金排名(净流入)" tab="概念板块资金排名" style="height: 100%; overflow: hidden;">
             <industryMoneyRank :fenlei="'1'" :header-title="'概念板块资金排名(净流入)'" :sort="'netamount'"/>
           </n-tab-pane>
         </n-tabs>
       </n-tab-pane>
-      <n-tab-pane name="个股资金流向" tab="个股资金流向">
-        <n-tabs type="card" animated>
-          <n-tab-pane name="netamount" tab="净流入额排名">
+      <n-tab-pane name="个股资金流向" tab="个股资金流向" style="height: calc(100%);overflow: hidden; display: flex; flex-direction: column;">
+        <n-tabs type="card" animated style="flex: 1; display: flex; flex-direction: column;">
+          <n-tab-pane name="netamount" tab="净流入额排名" style="height: 100%;">
             <RankTable :header-title="'净流入额排名'" :sort="'netamount'"/>
           </n-tab-pane>
-          <n-tab-pane name="outamount" tab="流出资金排名">
+          <n-tab-pane name="outamount" tab="流出资金排名" style="height: 100%;">
             <RankTable :header-title="'流出资金排名'" :sort="'outamount'"/>
           </n-tab-pane>
-          <n-tab-pane name="ratioamount" tab="净流入率排名">
+          <n-tab-pane name="ratioamount" tab="净流入率排名" style="height: 100%;">
             <RankTable :header-title="'净流入率排名'" :sort="'ratioamount'"/>
           </n-tab-pane>
-          <n-tab-pane name="r0_net" tab="主力净流入额排名">
+          <n-tab-pane name="r0_net" tab="主力净流入额排名" style="height: 100%;">
             <RankTable :header-title="'主力净流入额排名'" :sort="'r0_net'"/>
           </n-tab-pane>
-          <n-tab-pane name="r0_out" tab="主力流出排名">
+          <n-tab-pane name="r0_out" tab="主力流出排名" style="height: 100%;">
             <RankTable :header-title="'主力流出排名'" :sort="'r0_out'"/>
           </n-tab-pane>
-          <n-tab-pane name="r0_ratio" tab="主力净流入率排名">
+          <n-tab-pane name="r0_ratio" tab="主力净流入率排名" style="height: 100%;">
             <RankTable :header-title="'主力净流入率排名'" :sort="'r0_ratio'"/>
           </n-tab-pane>
-          <n-tab-pane name="r3_net" tab="散户净流入额排名">
+          <n-tab-pane name="r3_net" tab="散户净流入额排名" style="height: 100%;">
             <RankTable :header-title="'散户净流入额排名'" :sort="'r3_net'"/>
           </n-tab-pane>
-          <n-tab-pane name="r3_out" tab="散户流出排名">
+          <n-tab-pane name="r3_out" tab="散户流出排名" style="height: 100%;">
             <RankTable :header-title="'散户流出排名'" :sort="'r3_out'"/>
           </n-tab-pane>
-          <n-tab-pane name="r3_ratio" tab="散户净流入率排名">
+          <n-tab-pane name="r3_ratio" tab="散户净流入率排名" style="height: 100%;">
             <RankTable :header-title="'散户净流入率排名'" :sort="'r3_ratio'"/>
           </n-tab-pane>
         </n-tabs>
       </n-tab-pane>
-      <n-tab-pane name="龙虎榜" tab="龙虎榜">
+      <n-tab-pane name="龙虎榜" tab="龙虎榜" style="height: 100%; overflow: hidden;">
         <LongTigerRankList />
       </n-tab-pane>
-      <n-tab-pane name="个股研报" tab="个股研报">
+      <n-tab-pane name="个股研报" tab="个股研报" style="height: 100%; overflow: hidden;">
         <StockResearchReportList :stock-code="stockCode"/>
       </n-tab-pane>
-      <n-tab-pane name="公司公告" tab="公司公告 ">
+      <n-tab-pane name="公司公告" tab="公司公告 " style="height: 100%; overflow: hidden;">
         <StockNoticeList :stock-code="stockCode" />
       </n-tab-pane>
-      <n-tab-pane name="行业研究" tab="行业研究 ">
+      <n-tab-pane name="行业研究" tab="行业研究 " style="height: 100%; overflow: hidden;">
         <IndustryResearchReportList/>
       </n-tab-pane>
-      <n-tab-pane name="当前热门" tab="当前热门">
-        <n-tabs type="card" animated>
-          <n-tab-pane name="全球" tab="全球">
+      <n-tab-pane name="当前热门" tab="当前热门" style="height: 100%; overflow: hidden; display: flex; flex-direction: column;">
+        <n-tabs type="card" animated style="flex: 1; display: flex; flex-direction: column;">
+          <n-tab-pane name="全球" tab="全球" style="height: 100%; overflow: hidden;">
             <HotStockList :market-type="'10'"/>
           </n-tab-pane>
-          <n-tab-pane name="沪深" tab="沪深">
+          <n-tab-pane name="沪深" tab="沪深" style="height: 100%; overflow: hidden;">
             <HotStockList :market-type="'12'"/>
           </n-tab-pane>
-          <n-tab-pane name="港股" tab="港股">
+          <n-tab-pane name="港股" tab="港股" style="height: 100%; overflow: hidden;">
             <HotStockList :market-type="'13'"/>
           </n-tab-pane>
-          <n-tab-pane name="美股" tab="美股">
+          <n-tab-pane name="美股" tab="美股" style="height: 100%; overflow: hidden;">
             <HotStockList :market-type="'11'"/>
           </n-tab-pane>
-          <n-tab-pane name="热门话题" tab="热门话题">
+          <n-tab-pane name="热门话题" tab="热门话题" style="height: 100%; overflow-y: auto;">
             <n-grid :cols="1" :y-gap="10">
               <n-grid-item>
                 <HotTopics/>
@@ -668,18 +650,18 @@ function ReFlesh(source) {
 <!--              </n-grid-item>-->
             </n-grid>
           </n-tab-pane>
-          <n-tab-pane name="重大事件时间轴" tab="重大事件时间轴">
+          <n-tab-pane name="重大事件时间轴" tab="重大事件时间轴" style="height: 100%; overflow: hidden;">
             <InvestCalendarTimeLine />
           </n-tab-pane>
-          <n-tab-pane name="财经日历" tab="财经日历">
+          <n-tab-pane name="财经日历" tab="财经日历" style="height: 100%; overflow: hidden;">
             <ClsCalendarTimeLine />
           </n-tab-pane>
         </n-tabs>
       </n-tab-pane>
-      <n-tab-pane name="指标选股" tab="指标选股">
+      <n-tab-pane name="指标选股" tab="指标选股" style="height: 100%; overflow: hidden;">
         <select-stock />
       </n-tab-pane>
-      <n-tab-pane name="名站优选" tab="名站优选">
+      <n-tab-pane name="名站优选" tab="名站优选" style="height: 100%; overflow: hidden;">
         <Stockhotmap />
       </n-tab-pane>
     </n-tabs>
@@ -758,4 +740,13 @@ function ReFlesh(source) {
 
 </template>
 <style scoped>
+:deep(.n-table thead) {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10 !important;
+}
+
+:deep(.n-table thead th) {
+  background-color: var(--n-th-color) !important;
+}
 </style>

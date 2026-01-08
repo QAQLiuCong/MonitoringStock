@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import {onBeforeMount, ref} from 'vue'
+import {computed, h, onBeforeMount, ref} from 'vue'
 import {GetStockList, StockNotice} from "../../wailsjs/go/main/App";
 import {BrowserOpenURL} from "../../wailsjs/runtime";
 import {RefreshCircleSharp} from "@vicons/ionicons5";
 import _ from "lodash";
 import KLineChart from "./KLineChart.vue";
 import MoneyTrend from "./moneyTrend.vue";
-import {useMessage} from "naive-ui";
+import {NText, NTag, NPopover, NIcon, NFlex, useMessage} from "naive-ui";
 
 const {stockCode}=defineProps(
     {
@@ -91,56 +91,102 @@ function getmMarketCode(market,code) {
     return code
   }
 }
+
+const columns = computed(() => [
+  {
+    title: '股票代码',
+    key: 'stockCode',
+    width: 100,
+    render: (row) => h(NPopover, { trigger: 'hover', placement: 'right' }, {
+      trigger: () => h(NTag, { type: 'info', bordered: false }, { 
+        default: () => row.codes[0].stock_code 
+      }),
+      default: () => h(MoneyTrend, {
+        style: 'width: 800px',
+        code: getmMarketCode(row.codes[0].market_code, row.codes[0].stock_code),
+        name: row.codes[0].short_name,
+        days: 360,
+        darkTheme: true,
+        chartHeight: 500
+      })
+    })
+  },
+  {
+    title: '股票名称',
+    key: 'stockName',
+    width: 100,
+    render: (row) => h(NPopover, { trigger: 'hover', placement: 'right' }, {
+      trigger: () => h(NTag, { type: 'info', bordered: false }, { 
+        default: () => row.codes[0].short_name 
+      }),
+      default: () => h(KLineChart, {
+        style: 'width: 800px',
+        code: getmMarketCode(row.codes[0].market_code, row.codes[0].stock_code),
+        chartHeight: 500,
+        name: row.codes[0].short_name,
+        kDays: 20,
+        darkTheme: true
+      })
+    })
+  },
+  {
+    title: '公告标题',
+    key: 'title',
+    width: 300,
+    ellipsis: { tooltip: true },
+    render: (row) => h('a', { 
+      style: 'cursor: pointer;',
+      onClick: () => openWin(row.art_code) 
+    }, [
+      h(NText, { type: getTypeColor(row.columns[0].column_name) }, { default: () => row.title })
+    ])
+  },
+  {
+    title: '公告类型',
+    key: 'columnName',
+    width: 120,
+    render: (row) => h(NText, { type: getTypeColor(row.columns[0].column_name) }, { 
+      default: () => row.columns[0].column_name 
+    })
+  },
+  {
+    title: '公告日期',
+    key: 'notice_date',
+    width: 120,
+    render: (row) => h(NTag, { type: 'info' }, { default: () => row.notice_date.substring(0, 10) })
+  },
+  {
+    title: () => h(NFlex, {}, {
+      default: () => [
+        '数据更新时间',
+        h(NIcon, { 
+          color: '#409EFF', 
+          size: 20, 
+          component: RefreshCircleSharp,
+          style: 'cursor: pointer;',
+          onClick: () => getNotice('')
+        })
+      ]
+    }),
+    key: 'display_time',
+    width: 150,
+    render: (row) => h(NTag, { type: 'info' }, { default: () => row.display_time.substring(0, 19) })
+  }
+]);
 </script>
 
 <template>
   <n-card>
     <n-auto-complete  :options="options" placeholder="请输入A股名称或者代码"  clearable filterable  :on-select="handleSearch" :on-update:value="findStockList"  />
   </n-card>
-  <n-table striped size="small">
-    <n-thead>
-      <n-tr>
-        <n-th>股票代码</n-th>
-        <n-th>股票名称</n-th>
-        <n-th>公告标题</n-th>
-        <n-th>公告类型</n-th>
-        <n-th>公告日期</n-th>
-        <n-th><n-flex>数据更新时间<n-icon @click="getNotice('')" color="#409EFF" :size="20"  :component="RefreshCircleSharp"/></n-flex></n-th>
-      </n-tr>
-    </n-thead>
-    <n-tbody>
-      <n-tr v-for="item in list" :key="item.art_code">
-        <n-td>
-          <n-popover trigger="hover" placement="right">
-            <template #trigger>
-              <n-tag type="info"  :bordered="false">{{item.codes[0].stock_code }}</n-tag>
-            </template>
-            <money-trend style="width: 800px" :code="getmMarketCode(item.codes[0].market_code,item.codes[0].stock_code)" :name="item.codes[0].short_name"  :days="360" :dark-theme="true" :chart-height="500"></money-trend>
-          </n-popover>
-        </n-td>
-        <n-td>
-          <n-popover trigger="hover" placement="right">
-            <template #trigger>
-              <n-tag type="info"  :bordered="false">{{item.codes[0].short_name }}</n-tag>
-            </template>
-            <k-line-chart style="width: 800px" :code="getmMarketCode(item.codes[0].market_code,item.codes[0].stock_code)" :chart-height="500" :name="item.codes[0].short_name" :k-days="20" :dark-theme="true"></k-line-chart>
-          </n-popover>
-        </n-td>
-        <n-td>
-          <n-a type="info"  @click="openWin(item.art_code)"><n-text  :type="getTypeColor(item.columns[0].column_name)"> {{item.title}}</n-text></n-a>
-        </n-td>
-        <n-td>
-          <n-text :type="getTypeColor(item.columns[0].column_name)">{{item.columns[0].column_name }}</n-text>
-        </n-td>
-        <n-td>
-          <n-tag type="info">{{item.notice_date.substring(0,10) }}</n-tag>
-        </n-td>
-        <n-td>
-          <n-tag type="info">{{item.display_time.substring(0,19)}}</n-tag>
-        </n-td>
-      </n-tr>
-    </n-tbody>
-  </n-table>
+  <n-data-table 
+    :columns="columns" 
+    :data="list" 
+    :max-height="'calc(100vh - 250px)'"
+    striped
+    size="small"
+    :row-key="(row) => row.art_code"
+  />
 </template>
 
 <style scoped>

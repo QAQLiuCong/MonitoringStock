@@ -612,6 +612,7 @@ type StockComment struct {
 	StockName    string `json:"stock_name,omitempty"`
 	StockCode    string `json:"stock_code,omitempty"`
 	Content      string `json:"content,omitempty"`
+	Source       string `json:"source,omitempty"` // 来源: "股吧" 或 "雪球"
 }
 
 type HotStrategy struct {

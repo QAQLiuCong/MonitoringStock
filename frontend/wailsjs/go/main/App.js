@@ -106,10 +106,6 @@ export function GetPromptTemplates(arg1, arg2) {
   return window['go']['main']['App']['GetPromptTemplates'](arg1, arg2);
 }
 
-export function GetStockComments(arg1, arg2) {
-  return window['go']['main']['App']['GetStockComments'](arg1, arg2);
-}
-
 export function GetStockCommonKLine(arg1, arg2, arg3) {
   return window['go']['main']['App']['GetStockCommonKLine'](arg1, arg2, arg3);
 }
@@ -220,10 +216,6 @@ export function SaveWordFile(arg1, arg2) {
 
 export function SearchStock(arg1) {
   return window['go']['main']['App']['SearchStock'](arg1);
-}
-
-export function SearchStockComments(arg1, arg2) {
-  return window['go']['main']['App']['SearchStockComments'](arg1, arg2);
 }
 
 export function SendDingDingMessage(arg1, arg2) {

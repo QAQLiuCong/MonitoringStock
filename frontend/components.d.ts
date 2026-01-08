@@ -31,7 +31,6 @@ declare module 'vue' {
     SelectStock: typeof import('./src/components/SelectStock.vue')['default']
     Settings: typeof import('./src/components/settings.vue')['default']
     Stock: typeof import('./src/components/stock.vue')['default']
-    StockComments: typeof import('./src/components/StockComments.vue')['default']
     Stockhotmap: typeof import('./src/components/stockhotmap.vue')['default']
     StockNoticeList: typeof import('./src/components/StockNoticeList.vue')['default']
     StockResearchReportList: typeof import('./src/components/StockResearchReportList.vue')['default']
